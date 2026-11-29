@@ -21,7 +21,7 @@ nlp_router = APIRouter(
 
 
 @nlp_router.post("/index/push/{project_id}")
-async def index_project(project_id: str, 
+async def index_project(project_id: int, 
                         push_request: PushRequest,
                         project_repository: ProjectRepository = Depends(get_project_repository),
                         chunk_repository: ChunkRepository = Depends(get_chunk_repository),
@@ -48,7 +48,7 @@ async def index_project(project_id: str,
     should_reset = bool(push_request.do_reset)
 
     while has_records:
-        page_chunks = await chunk_repository.get_project_chunks(project_id=str(project.id), page_no=page_no)
+        page_chunks = await chunk_repository.get_project_chunks(project_id=project.project_id, page_no=page_no)
         if len(page_chunks):
             page_no += 1
         
@@ -86,7 +86,7 @@ async def index_project(project_id: str,
     )
 
 @nlp_router.get("/index/info/{project_id}")
-async def get_project_index_info(project_id: str,
+async def get_project_index_info(project_id: int,
                                  project_repository: ProjectRepository = Depends(get_project_repository),
                                  nlp_controller: NLPController = Depends(get_nlp_controller)):
 
@@ -114,7 +114,7 @@ async def get_project_index_info(project_id: str,
     )
 
 @nlp_router.post("/index/search/{project_id}")
-async def search_index(project_id: str, 
+async def search_index(project_id: int, 
                        search_request: SearchRequest,
                        project_repository: ProjectRepository = Depends(get_project_repository),
                        nlp_controller: NLPController = Depends(get_nlp_controller)):
@@ -151,7 +151,7 @@ async def search_index(project_id: str,
     )
 
 @nlp_router.post("/index/answer/{project_id}")
-async def answer_rag(project_id: str, 
+async def answer_rag(project_id: int, 
                      search_request: SearchRequest,
                      project_repository: ProjectRepository = Depends(get_project_repository),
                      nlp_controller: NLPController = Depends(get_nlp_controller)):

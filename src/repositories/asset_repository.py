@@ -1,55 +1,44 @@
 from .base_repository import BaseRepository
 from core.config import Settings
 from .db_schemes import Asset
-from .enums.DataBaseEnum import DataBaseEnum
-from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo.errors import DuplicateKeyError
-from bson import ObjectId
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy import select, delete
+from sqlalchemy.exc import IntegrityError
 
 class AssetRepository(BaseRepository):
 
-    def __init__(self, db_client: AsyncIOMotorClient, settings: Settings):
+    def __init__(self, db_client: async_sessionmaker[AsyncSession], settings: Settings):
         super().__init__(db_client=db_client, settings=settings)
                 
-        # self.collection = self.db_client[DataBaseEnum.COLLECTION_ASSETS_NAME.value]
-
-        self.db = self.db_client[self.settings.MONGODB_DATABASE]
-        self.collection = self.db[DataBaseEnum.COLLECTION_ASSETS_NAME.value]
+        self.db_client = db_client
 
     async def create_asset(self, asset: Asset):
 
         try:
-            asset_data = asset.model_dump(by_alias=True, exclude_none=True)
-                    
-            result = await self.collection.insert_one(asset_data)
-            asset.id = result.inserted_id  
-    
+            async with self.db_client() as session:
+                async with session.begin():
+                    session.add(asset)
+                await session.refresh(asset)
             return asset
         
-        except DuplicateKeyError:
+        except IntegrityError:
             raise ValueError(f"Asset '{asset.asset_name}' already exists in project {asset.asset_project_id}")
 
 
-    async def get_all_project_assets(self, asset_project_id: str | ObjectId, asset_type: str):
+    async def get_all_project_assets(self, asset_project_id: int, asset_type: str):
 
-        records = await self.collection.find({
-            "asset_project_id": asset_project_id,
-            "asset_type": asset_type,
-        }).to_list(length=None)
+        async with self.db_client() as session:
+            query = select(Asset).where(Asset.asset_project_id == asset_project_id, Asset.asset_type == asset_type)
+            assets = await session.execute(query)
+            assets = assets.scalars().all()
 
-        return [
-            Asset(**record)
-            for record in records
-        ]
+        return list(assets)
 
-    async def get_asset_record(self, asset_project_id: str | ObjectId, asset_name: str):
+    async def get_asset_record(self, asset_project_id: int, asset_name: str):
 
-        record = await self.collection.find_one({
-            "asset_project_id": asset_project_id,
-            "asset_name": asset_name
-        })
+        async with self.db_client() as session:
+            query = select(Asset).where(Asset.asset_project_id == asset_project_id, Asset.asset_name == asset_name)
+            asset = await session.execute(query)
+            asset = asset.scalar_one_or_none()
 
-        if record:
-            return Asset(**record)
-
-        return None
+        return asset

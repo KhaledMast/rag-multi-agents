@@ -2,18 +2,17 @@ from typing import List, Tuple, Optional
 from .base_repository import BaseRepository
 from core.config import Settings
 from .db_schemes import Project
-from .enums.DataBaseEnum import DataBaseEnum
-from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo.errors import DuplicateKeyError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy import select, func
 import math
 
 class ProjectRepository(BaseRepository):
 
-    def __init__(self, db_client: AsyncIOMotorClient, settings: Settings):
+    def __init__(self, db_client: async_sessionmaker[AsyncSession], settings: Settings):
         super().__init__(db_client=db_client, settings=settings)
 
-        self.db = self.db_client[self.settings.MONGODB_DATABASE]
-        self.collection = self.db[DataBaseEnum.COLLECTION_PROJECTS_NAME.value]
+        self.db_client = db_client
                 
 
     async def create_project(self, project: Project) -> Project:
@@ -27,50 +26,47 @@ class ProjectRepository(BaseRepository):
             Project: The newly created project object.
         """
         try:
-            project_data = project.model_dump(by_alias=True, exclude_none=True)
 
-            result = await self.collection.insert_one(project_data)
-            project.id = result.inserted_id  
-
+            async with self.db_client() as session:
+                async with session.begin():
+                    session.add(project)
+                await session.refresh(project)
             return project
-        except DuplicateKeyError:
+             
+        except IntegrityError:
             raise ValueError(f"Project with id {project.project_id} already exists")
 
-    async def get_project_or_create_one(self, project_id: str) -> Project:
+    async def get_project_or_create_one(self, project_id: int) -> Project:
         """
         Retrieve a project by ID or create a new one if it doesn't exist.
 
         Args:
-            project_id (str): The ID of the project to retrieve or create.
+            project_id (int): The ID of the project to retrieve or create.
 
         Returns:
             Project: The retrieved or newly created project object.
         """
 
-        record = await self.collection.find_one({
-            "project_id": project_id
-        })
+        async with self.db_client() as session:
+                query = select(Project).where(Project.project_id == project_id)
+                result = await session.execute(query)
+                project = result.scalar_one_or_none()
+                if project is None:
+                    project = await self.create_project(Project(project_id=project_id))
 
-        if record is None:
-            project = Project(project_id=project_id)
-            project = await self.create_project(project)
+        return project
+       
 
-            return project
-
-        return Project(**record)
-
-    async def get_project(self, project_id: str) -> Optional[Project]:
+    async def get_project(self, project_id: int) -> Optional[Project]:
         """
         Retrieve a project by ID without creating it if it doesn't exist.
         """
-        record = await self.collection.find_one({
-            "project_id": project_id
-        })
+        async with self.db_client() as session:
+            query = select(Project).where(Project.project_id == project_id)
+            project = await session.execute(query)
+            project = project.scalar_one_or_none()
 
-        if record is None:
-            return None
-
-        return Project(**record)
+        return project
 
     async def get_all_projects(self, page: int=1, page_size: int=10) -> Tuple[List[Project], int]:
         """
@@ -83,16 +79,23 @@ class ProjectRepository(BaseRepository):
         Returns:
             tuple[List[Project], int]: A tuple containing the list of retrieved project objects and the total number of pages.
         """
-        total_documents = await self.collection.count_documents({})
-        if total_documents == 0:
-            return [], 0
+        async with self.db_client() as session:
 
-        total_pages = math.ceil(total_documents / page_size)
+            total_documents = await session.execute(select(func.count(Project.project_id)))
+
+            total_documents = total_documents.scalar_one()
+
+            if total_documents == 0:
+                return [], 0
+
+            total_pages = math.ceil(total_documents / page_size)
+
+            skip = (page - 1) * page_size
+
+            query = select(Project).offset(skip).limit(page_size)
+
+            projects = await session.execute(query)
+            projects = projects.scalars().all()
+
+        return list(projects), total_pages
     
-        skip = (page - 1) * page_size
-        cursor = self.collection.find().skip(skip).limit(page_size)
-        records = await cursor.to_list(length=page_size)
-        
-        projects = [Project(**record) for record in records]
-        return projects, total_pages
-

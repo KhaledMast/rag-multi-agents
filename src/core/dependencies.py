@@ -1,5 +1,4 @@
 from fastapi import Depends, Request
-from motor.motor_asyncio import AsyncIOMotorClient
 from controllers import DataController, NLPController, ProcessController, ProjectController
 from core.app_state import AppState
 from core.config import Settings, get_settings
@@ -8,6 +7,7 @@ from services.file_storage_service import FileStorageService
 from stores.llm.LLMInterface import LLMInterface
 from stores.llm.templates.template_parser import TemplateParser
 from stores.vectordb.VectorDBInterface import VectorDBInterface
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 
 def get_app_state(request: Request) -> AppState:
@@ -15,8 +15,11 @@ def get_app_state(request: Request) -> AppState:
     return request.app.state.app_state
 
 
-def get_db_client(state: AppState = Depends(get_app_state)) -> AsyncIOMotorClient:
-    return state.mongodb_client
+async def get_db_client(
+    state: AppState = Depends(get_app_state),
+) -> async_sessionmaker[AsyncSession]:
+    """Opens an isolated AsyncSession per request and closes it automatically."""
+    return state.db_client
 
 
 def get_generation_client(state: AppState = Depends(get_app_state)) -> LLMInterface:
@@ -42,21 +45,21 @@ def get_storage_service(state: AppState = Depends(get_app_state)) -> FileStorage
 
 
 def get_project_repository(
-    db_client: AsyncIOMotorClient = Depends(get_db_client),
+    db_client: async_sessionmaker[AsyncSession] = Depends(get_db_client),
     settings: Settings = Depends(get_settings),
 ) -> ProjectRepository:
     return ProjectRepository(db_client=db_client, settings=settings)
 
 
 def get_asset_repository(
-    db_client: AsyncIOMotorClient = Depends(get_db_client),
+    db_client: async_sessionmaker[AsyncSession] = Depends(get_db_client),
     settings: Settings = Depends(get_settings),
 ) -> AssetRepository:
     return AssetRepository(db_client=db_client, settings=settings)
 
 
 def get_chunk_repository(
-    db_client: AsyncIOMotorClient = Depends(get_db_client),
+    db_client: async_sessionmaker[AsyncSession] = Depends(get_db_client),
     settings: Settings = Depends(get_settings),
 ) -> ChunkRepository:
     return ChunkRepository(db_client=db_client, settings=settings)

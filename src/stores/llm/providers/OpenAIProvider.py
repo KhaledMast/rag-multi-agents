@@ -68,7 +68,7 @@ class OpenAIProvider(LLMInterface):
         messages = list(chat_history) if chat_history else []
 
         messages.append(
-            self.construct_prompt(prompt=prompt, role=OpenAIEnums.USER.value, truncate=False)
+            self.construct_prompt(prompt=prompt, role=OpenAIEnums.USER.value, clean=False)
         )
 
         response = self.client.chat.completions.create(
@@ -107,10 +107,10 @@ class OpenAIProvider(LLMInterface):
         return response.data[0].embedding
 
     
-    def construct_prompt(self, prompt: str, role: str, truncate: bool = True):
+    def construct_prompt(self, prompt: str, role: str, clean: bool = True):
         return {
             "role": role,
-            "content": self.process_text(prompt) if truncate else prompt.strip()
+            "content": prompt.strip() if clean else prompt
         }
 
     def rerank_documents(self, query: str, documents: list, top_n: int = None):

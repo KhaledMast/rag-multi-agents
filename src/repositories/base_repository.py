@@ -1,8 +1,8 @@
 from core.config import Settings
-from motor.motor_asyncio import AsyncIOMotorClient
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 class BaseRepository:
-    def __init__(self, db_client: AsyncIOMotorClient, settings: Settings):
+    def __init__(self, db_client: async_sessionmaker[AsyncSession], settings: Settings):
         self.db_client = db_client
         self.settings = settings
         

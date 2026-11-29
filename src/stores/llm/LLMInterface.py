@@ -20,7 +20,7 @@ class LLMInterface(ABC):
         pass
 
     @abstractmethod
-    def construct_prompt(self, prompt: str, role: str, truncate: bool = True):
+    def construct_prompt(self, prompt: str, role: str, clean: bool = True):
         pass
 
     
