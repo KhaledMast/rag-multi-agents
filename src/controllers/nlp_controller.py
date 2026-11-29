@@ -43,7 +43,7 @@ class NLPController:
         return detected
 
 
-    def create_collection_name(self, project_id: str):
+    def create_collection_name(self, project_id: int):
         return f"collection_{project_id}".strip()
 
     def reset_vector_db_collection(self, project: Project):
@@ -150,7 +150,7 @@ class NLPController:
 
         documents_prompts = self.template_parser.get("rag", "document_prompt", detected_lang, {
             "documents": [
-                {"num": idx + 1, "chunk_text": doc.text}
+                {"num": idx + 1, "chunk_text": self.generation_client.process_text(doc.text)}
                 for idx, doc in enumerate(retrieved_documents)
             ]
         })
@@ -163,7 +163,7 @@ class NLPController:
             self.generation_client.construct_prompt(
                 prompt=system_prompt,
                 role=self.generation_client.enums.SYSTEM.value,
-                truncate=False,
+                clean=False,
             )
         ]
 

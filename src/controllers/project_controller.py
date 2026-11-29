@@ -7,10 +7,10 @@ class ProjectController:
         self.storage = storage_service
 
 
-    def get_project_path(self, project_id: str):
+    def get_project_path(self, project_id: int):
         project_dir = os.path.join(
             self.storage.files_dir, 
-            project_id
+            str(project_id)
         )
 
         if not os.path.exists(project_dir):

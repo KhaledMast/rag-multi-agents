@@ -105,10 +105,10 @@ class CoHereProvider(LLMInterface):
         return response.embeddings.float[0]
     
 
-    def construct_prompt(self, prompt: str, role: str):
+    def construct_prompt(self, prompt: str, role: str, clean: bool = True):
             return {
                 "role": role,
-                "text": self.process_text(prompt)
+                "text": prompt.strip() if clean else prompt
             }
 
     def set_rerank_model(self, model_id: str):

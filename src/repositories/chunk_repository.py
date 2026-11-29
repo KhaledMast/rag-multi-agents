@@ -1,20 +1,17 @@
-from typing import List
+from typing import List, Optional
 from .base_repository import BaseRepository
 from .db_schemes import DataChunk
 from core.config import Settings
-from .enums.DataBaseEnum import DataBaseEnum
-from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo.errors import DuplicateKeyError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy import select, delete
+from sqlalchemy.exc import IntegrityError
 
 class ChunkRepository(BaseRepository):
 
-    def __init__(self, db_client: AsyncIOMotorClient, settings: Settings):
+    def __init__(self, db_client: async_sessionmaker[AsyncSession], settings: Settings):
         super().__init__(db_client=db_client, settings=settings)
                
-        # self.collection = self.db_client[DataBaseEnum.COLLECTION_CHUNKS_NAME.value]
-
-        self.db = self.db_client[self.settings.MONGODB_DATABASE]
-        self.collection = self.db[DataBaseEnum.COLLECTION_CHUNKS_NAME.value]
+        self.db_client = db_client
 
 
     async def create_chunk(self, chunk: DataChunk) -> DataChunk:
@@ -28,32 +25,35 @@ class ChunkRepository(BaseRepository):
             DataChunk: The newly created data chunk object.
         """
         try:
-            chunk_data = chunk.model_dump(by_alias=True, exclude_none=True)
-            result = await self.collection.insert_one(chunk_data)
-            chunk.id = result.inserted_id
 
+            async with self.db_client() as session:
+                async with session.begin():
+                    session.add(chunk)
+                await session.refresh(chunk)
             return chunk
-        except DuplicateKeyError:
-                    raise ValueError(f"Chunk with id {chunk.chunk_project_id} already exists")
+        
+        except IntegrityError as e :
+            raise ValueError(
+                f"Failed to create chunk (invalid project_id={chunk.chunk_project_id}, "
+                f"asset_id={chunk.chunk_asset_id}): {e}"
+            )
 
-    async def get_chunk(self, file_id: str) -> DataChunk:
+    async def get_chunk(self, chunk_id: int) -> Optional[DataChunk]:
         """
-        Retrieve a data chunk by its file ID.
+        Retrieve a data chunk by its chunk ID.
 
         Args:
-            file_id (str): The ID of the data chunk to retrieve.
+            chunk_id (int): The ID of the data chunk to retrieve.
 
         Returns:
             DataChunk: The retrieved data chunk object.
         """
-        record = await self.collection.find_one({
-            "chunk_asset_id": file_id
-        })
+        async with self.db_client() as session:
+            query = select(DataChunk).where(DataChunk.chunk_id == chunk_id)
+            chunk = await session.execute(query)
+            chunk = chunk.scalar_one_or_none()
 
-        if record is None:
-            return None
-
-        return DataChunk(**record)
+        return chunk
 
     async def insert_many_chunks(self, chunks: List[DataChunk], batch_size: int = 1000) -> int:
         """
@@ -65,37 +65,33 @@ class ChunkRepository(BaseRepository):
         Returns:
             int: The number of data chunk objects that were inserted.
         """
-        if chunks is None or len(chunks) == 0:
+        if not chunks:
             return 0
-    
-        for i in range(0, len(chunks), batch_size):
-            batch = chunks[i:i + batch_size]
 
-            documents = [
-                chunk.model_dump(by_alias=True, exclude_none=True)
-                for chunk in batch
-            ]
-
-            await self.collection.insert_many(documents)
+        async with self.db_client() as session:
+            async with session.begin():
+                for i in range(0, len(chunks), batch_size):
+                    batch = chunks[i:i + batch_size]
+                    session.add_all(batch)
 
         return len(chunks)
 
-    async def delete_chunks_by_project_id(self, project_id: str) -> int:
-        result = await self.collection.delete_many({
-            "chunk_project_id": project_id
-        })
+    async def delete_chunks_by_project_id(self, project_id: int) -> int:
+        async with self.db_client() as session:
+            async with session.begin():
+                result = await session.execute(
+                    delete(DataChunk).where(DataChunk.chunk_project_id == project_id)
+                )
 
-        return result.deleted_count
+        return result.rowcount
 
-    async def get_project_chunks(self, project_id: str, page_no: int=1, page_size: int=50):
-        records = await self.collection.find({
-                    "chunk_project_id": project_id
-                }).skip(
-                    (page_no-1) * page_size
-                ).limit(page_size).to_list(length=None)
 
-        return [
-            DataChunk(**record)
-            for record in records
-        ]
+    async def get_project_chunks(self, project_id: int, page_no: int=1, page_size: int=50):
+
+        async with self.db_client() as session:
+            query = select(DataChunk).where(DataChunk.chunk_project_id == project_id).order_by(DataChunk.chunk_order).offset((page_no - 1) * page_size).limit(page_size)
+            chunks = await session.execute(query)
+            chunks = chunks.scalars().all()
+
+        return list(chunks)
     

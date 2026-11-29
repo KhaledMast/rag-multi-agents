@@ -15,7 +15,7 @@ class ProcessController:
     def get_file_extension(self, file_id: str) -> str:
         return os.path.splitext(file_id)[-1].lower()
 
-    def get_file_loader(self, project_id: str, file_id: str):
+    def get_file_loader(self, project_id: int, file_id: str):
 
         file_extension = self.get_file_extension(file_id=file_id)
         project_path = self.project.get_project_path(project_id=project_id)
@@ -35,7 +35,7 @@ class ProcessController:
 
         return None
 
-    def get_file_content(self, project_id: str,  file_id: str):
+    def get_file_content(self, project_id: int,  file_id: str):
 
         loader = self.get_file_loader(project_id=project_id, file_id=file_id)
 
