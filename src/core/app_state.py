@@ -21,5 +21,5 @@ class AppState:
     async def shutdown(self) -> None:
         await self.db_engine.dispose()
         if self.vectordb_client is not None:
-            self.vectordb_client.disconnect()
+            await self.vectordb_client.disconnect()
             
