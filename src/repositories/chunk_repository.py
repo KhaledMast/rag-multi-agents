@@ -3,8 +3,9 @@ from .base_repository import BaseRepository
 from .db_schemes import DataChunk
 from core.config import Settings
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, func
 from sqlalchemy.exc import IntegrityError
+from bson.objectid import ObjectId
 
 class ChunkRepository(BaseRepository):
 
@@ -94,4 +95,12 @@ class ChunkRepository(BaseRepository):
             chunks = chunks.scalars().all()
 
         return list(chunks)
-    
+
+    async def get_total_chunks_count(self, project_id: ObjectId):
+        total_count = 0
+        async with self.db_client() as session:
+            query = select(func.count(DataChunk.chunk_id)).where(DataChunk.chunk_project_id == project_id)
+            records_count = await session.execute(query)
+            total_count = records_count.scalar()
+        
+        return total_count

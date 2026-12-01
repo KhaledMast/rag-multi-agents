@@ -14,14 +14,16 @@ from repositories import (
 
 from controllers import (
     DataController, 
-    ProcessController)
+    ProcessController,
+    NLPController)
 
 from core.dependencies import (
     get_project_repository, 
     get_asset_repository, 
     get_chunk_repository, 
     get_process_controller, 
-    get_data_controller)
+    get_data_controller,
+    get_nlp_controller)
 
 
 logger = logging.getLogger('uvicorn.error')
@@ -110,7 +112,8 @@ async def process_endpoint(project_id: int,
                            project_repository: ProjectRepository = Depends(get_project_repository),
                            asset_repository: AssetRepository = Depends(get_asset_repository),
                            chunk_repository: ChunkRepository = Depends(get_chunk_repository),
-                           process_controller: ProcessController = Depends(get_process_controller)):
+                           process_controller: ProcessController = Depends(get_process_controller),
+                           nlp_controller: NLPController = Depends(get_nlp_controller)):
 
     chunk_size = process_request.chunk_size
     overlap_size = process_request.overlap_size
@@ -160,6 +163,9 @@ async def process_endpoint(project_id: int,
         )
     
     if do_reset == 1:
+        collection_name = nlp_controller.create_collection_name(project_id=project.project_id)
+        _= await nlp_controller.vectordb_client.delete_collection(collection_name=collection_name)
+
         _= await chunk_repository.delete_chunks_by_project_id(
             project_id=project.project_id
         )

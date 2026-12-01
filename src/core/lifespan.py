@@ -24,7 +24,7 @@ class AppLifespan:
             f"@{settings.POSTGRES_HOST}:{settings.POSTGRES_PORT}/{settings.POSTGRES_DATABASE}"
         )
 
-        db_engine = create_async_engine(postgres_url, echo=True)
+        db_engine = create_async_engine(postgres_url, echo=False)
 
         db_client = async_sessionmaker(
             bind=db_engine,
@@ -50,12 +50,13 @@ class AppLifespan:
         reranking_client.set_rerank_model(model_id=settings.RERANK_MODEL_ID)
 
         vectordb_provider_factory = VectorDBProviderFactory(
+            db_client=db_client,
             storage_service=storage_service,
             settings=settings,
         )
         vectordb_client = vectordb_provider_factory.create(provider=settings.VECTOR_DB_BACKEND)
         if vectordb_client is not None:
-            vectordb_client.connect()
+            await vectordb_client.connect()
 
         template_parser = TemplateParser()
 
