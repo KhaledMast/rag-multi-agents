@@ -150,7 +150,7 @@ async def process_endpoint(project_id: int,
         )
 
         project_files_ids = {
-            record.asset_project_id: record.asset_name
+            record.asset_id: record.asset_name
             for record in project_files
         }
 
