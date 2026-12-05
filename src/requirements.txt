@@ -15,9 +15,12 @@ cohere==7.0.8
 qdrant-client==1.19.0
 Jinja2==3.1.6
 langdetect==1.0.9
-SQLAlchemy==2.1.9
+SQLAlchemy[asyncio]==2.1.9
 asyncpg==0.32.0
 alembic==1.20.1
 psycopg2==2.9.13
 pgvector==0.5.1
 nltk==3.10.4
+prometheus-client==0.26.0
+starlette-exporter==0.24.0
+fastapi-health==0.4.0

@@ -1,6 +1,6 @@
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from functools import lru_cache
 from typing import Optional, List
 
@@ -51,6 +51,13 @@ class Settings(BaseSettings):
     DEFAULT_LANG : str
     PRIMARY_LANG : str
     SECONDARY_LANG : str
+
+    METRICS_ENDPOINT: str = "/metrics"
+
+    @field_validator("METRICS_ENDPOINT")
+    @classmethod
+    def ensure_leading_slash(cls, v: str) -> str:
+        return v if v.startswith("/") else f"/{v}"
    
 
     # Note: In Pydantic v2, we use model_config rather than class Config
