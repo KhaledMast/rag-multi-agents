@@ -3,10 +3,9 @@ from fastapi import APIRouter, Depends, status
 from fastapi.responses import JSONResponse
 from routes.schemes.nlp import PushRequest, SearchRequest
 from repositories.project_repository import ProjectRepository
-from repositories.chunk_repository import ChunkRepository
 from controllers import NLPController
 from repositories import ResponseSignal
-from tqdm.auto import tqdm
+from tasks.data_indexing import index_data_content
 
 from core.dependencies import (
     get_project_repository,
@@ -24,78 +23,30 @@ nlp_router = APIRouter(
 @nlp_router.post("/index/push/{project_id}")
 async def index_project(project_id: int, 
                         push_request: PushRequest,
-                        project_repository: ProjectRepository = Depends(get_project_repository),
-                        chunk_repository: ChunkRepository = Depends(get_chunk_repository),
-                        nlp_controller: NLPController = Depends(get_nlp_controller)):
-
+                        project_repository: ProjectRepository = Depends(get_project_repository)):
     
 
-    project = await project_repository.get_project(
-        project_id=project_id
-    )
+    project = await project_repository.get_project(project_id=project_id)
 
     if not project:
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
-            content={
-                "signal": ResponseSignal.PROJECT_NOT_FOUND_ERROR.value
-            }
+            content={"signal": ResponseSignal.PROJECT_NOT_FOUND_ERROR.value},
         )
 
-    has_records = True
-    page_no = 1
-    inserted_items_count = 0
-    idx = 0
-    should_reset = bool(push_request.do_reset)
-
-    collection_name = nlp_controller.create_collection_name(project_id=project.project_id)
-
-    _= await nlp_controller.vectordb_client.create_collection(
-        collection_name=collection_name,
-        embedding_size=nlp_controller.embedding_client.embedding_size,
-        do_reset=bool(push_request.do_reset)
+    task = index_data_content.delay(
+        project_id=project_id,
+        do_reset=push_request.do_reset,
     )
 
-    total_chunks_count = await chunk_repository.get_total_chunks_count(project_id=project.project_id)
-    bar = tqdm(total=total_chunks_count, desc="Vector Indexing", position=0)
-
-    while has_records:
-        page_chunks = await chunk_repository.get_project_chunks(project_id=project.project_id, page_no=page_no)
-        if len(page_chunks):
-            page_no += 1
-        
-        if not page_chunks or len(page_chunks) == 0:
-            has_records = False
-            break
-
-        chunks_ids =  [ c.chunk_id for c in page_chunks ]
-        idx += len(page_chunks)
-        
-        is_inserted = await nlp_controller.index_into_vector_db(
-            project=project,
-            chunks=page_chunks,
-            chunks_ids=chunks_ids
-        )
-
-        should_reset = False
-
-        if not is_inserted:
-            return JSONResponse(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                content={
-                    "signal": ResponseSignal.INSERT_INTO_VECTORDB_ERROR.value
-                }
-            )
-
-        bar.update(len(page_chunks))
-        inserted_items_count += len(page_chunks)
-        
     return JSONResponse(
+        status_code=status.HTTP_202_ACCEPTED,
         content={
-            "signal": ResponseSignal.INSERT_INTO_VECTORDB_SUCCESS.value,
-            "inserted_items_count": inserted_items_count
-        }
+            "signal": ResponseSignal.DATA_PUSH_TASK_READY.value,
+            "task_id": task.id,
+        },
     )
+
 
 @nlp_router.get("/index/info/{project_id}")
 async def get_project_index_info(project_id: int,

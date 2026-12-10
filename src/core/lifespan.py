@@ -1,13 +1,16 @@
 import logging
 from contextlib import asynccontextmanager
+from typing import AsyncGenerator
+
 from fastapi import FastAPI
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
 from core.app_state import AppState
 from core.config import get_settings
 from services.file_storage_service import FileStorageService
 from stores.llm.LLMProviderFactory import LLMProviderFactory
 from stores.llm.templates.template_parser import TemplateParser
 from stores.vectordb.VectorDBProviderFactory import VectorDBProviderFactory
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -30,10 +33,6 @@ class AppLifespan:
             bind=db_engine,
             expire_on_commit=False,
         )
-        
-        # mongodb_client = AsyncIOMotorClient(settings.MONGODB_URL) // mongo_conn
-        # mongodb_database = mongodb_client[settings.MONGODB_DATABASE] // db_client
-        # await ensure_database_indexes(mongodb_client, settings.MONGODB_DATABASE)
 
         llm_provider_factory = LLMProviderFactory(settings)
 
@@ -73,16 +72,25 @@ class AppLifespan:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def managed_app_state() -> AsyncGenerator[AppState, None]:
+    """Context manager générique partagé entre FastAPI et Celery."""
     manager = AppLifespan()
-
+    state = await manager.build_state()
     try:
-        app.state.app_state = await manager.build_state()
+        yield state
+    finally:
+        await state.shutdown()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Cycle de vie dédié à l'application FastAPI."""
+    try:
+        async with managed_app_state() as state:
+            app.state.app_state = state
+            yield
     except Exception as e:
         logger.error(f"Critical error occurred while starting the application: {e}")
         raise
 
-    yield
-
-    await app.state.app_state.shutdown()
     logger.info("Application shut down cleanly.")
