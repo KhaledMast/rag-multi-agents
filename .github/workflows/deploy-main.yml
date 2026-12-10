@@ -9,6 +9,7 @@ on:
 
 jobs:
   deploy:
+    if: github.repository == 'rag-ant-org/rag-multi-agents'
     runs-on: self-hosted
 
     steps:
