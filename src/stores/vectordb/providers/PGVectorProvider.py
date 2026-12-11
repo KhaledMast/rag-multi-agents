@@ -55,7 +55,7 @@ class PGVectorProvider(VectorDBInterface):
         async with self.db_client() as session:
             async with session.begin():
                 query = sql_text('SELECT tablename From pg_tables WHERE tablename LIKE :prefix')
-                results = await session.execute(query, {"prefix": {self.pgvector_table_prefix}})
+                results = await session.execute(query, {"prefix": f"{self.pgvector_table_prefix}%"}})
                 records = results.scalars().all()
         return records
 
@@ -263,7 +263,7 @@ class PGVectorProvider(VectorDBInterface):
                             f'VALUES (:text, :vector, :metadata, :chunk_id)'
                     )
 
-                await session.execute(query, values)
+                    await session.execute(query, values)
 
         await self.create_vector_index(collection_name=collection_name)
 
@@ -286,7 +286,7 @@ class PGVectorProvider(VectorDBInterface):
                         {PgVectorTableSchemeEnums.METADATA.value} AS metadata,
                         1 - ({PgVectorTableSchemeEnums.VECTOR.value} <=> :vector) AS score
                     FROM {collection_name}
-                    ORDER BY score DESC
+                    ORDER BY {PgVectorTableSchemeEnums.VECTOR.value} <=> :vector
                     LIMIT :limit
                 """)
 

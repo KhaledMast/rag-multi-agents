@@ -224,8 +224,8 @@ async def _process_project_files(
                 "signal": ResponseSignal.PROCESSING_SUCCESS.value,
                 "inserted_chunks": no_records,
                 "processed_files": no_files,
-                "project_id": no_records,
-                "do_reset": no_files,
+                "project_id": project_id,
+                "do_reset": do_reset,
             }
 
             await idempotency_manager.update_task_status(

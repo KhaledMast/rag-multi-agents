@@ -5,9 +5,28 @@
 		"description": "### Welcome to Postman! This is your first collection. \n\nCollections are your starting point for building and testing APIs. You can use this one to:\n\n• Group related requests\n• Test your API in real-world scenarios\n• Document and share your requests\n\nUpdate the name and overview whenever you’re ready to make it yours.\n\n[Learn more about Postman Collections.](https://learning.postman.com/docs/collections/collections-overview/)",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
 		"_exporter_id": "57076190",
-		"_collection_link": "https://mastour-khaled-5991266.postman.co/workspace/Khaled-Mastour's-Workspace~d749fe42-b407-4c7d-8620-be021054312f/collection/57076190-28c9a023-e2e0-4c6c-9a7a-19c6f6672c7b?action=share&source=collection_link&creator=57076190"
+		"_collection_link": "https://mastour-khaled-5991266.postman.co/workspace/d749fe42-b407-4c7d-8620-be021054312f/collection/57076190-28c9a023-e2e0-4c6c-9a7a-19c6f6672c7b?action=share&source=collection_link&creator=57076190"
 	},
 	"item": [
+		{
+			"name": "Welcome",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{api}}/api/v1/",
+					"host": [
+						"{{api}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						""
+					]
+				}
+			},
+			"response": []
+		},
 		{
 			"name": "upload",
 			"request": {
@@ -19,12 +38,12 @@
 						{
 							"key": "file",
 							"type": "file",
-							"src": "/home/khaled/Projet Perso/Doc test Rag/DocumentTestRAG.txt"
+							"src": "/home/khaled/Projet Perso/Doc test Rag/DocumentTestRAG_4.txt"
 						}
 					]
 				},
 				"url": {
-					"raw": "{{api}}/api/v1/data/upload/1",
+					"raw": "{{api}}/api/v1/data/upload/4",
 					"host": [
 						"{{api}}"
 					],
@@ -33,7 +52,7 @@
 						"v1",
 						"data",
 						"upload",
-						"1"
+						"4"
 					]
 				}
 			},
@@ -46,7 +65,7 @@
 				"header": [],
 				"body": {
 					"mode": "raw",
-					"raw": "{\n    //\"file_id\": \"gnswrpzcmrva_Question1.txt\",\n    \"chunk_size\": 400,\n    \"overlap_size\": 20,\n    \"do_reset\": 1\n}",
+					"raw": "{\n    //\"file_id\": \"2\",\n    \"chunk_size\": 200,\n    \"overlap_size\": 20,\n    \"do_reset\": 1\n}",
 					"options": {
 						"raw": {
 							"language": "json"
@@ -54,7 +73,7 @@
 					}
 				},
 				"url": {
-					"raw": "{{api}}/api/v1/data/process/1",
+					"raw": "{{api}}/api/v1/data/process/4",
 					"host": [
 						"{{api}}"
 					],
@@ -63,7 +82,37 @@
 						"v1",
 						"data",
 						"process",
-						"1"
+						"4"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "process-and-push-workflow",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    //\"file_id\": \"2\",\n    \"chunk_size\": 200,\n    \"overlap_size\": 20,\n    \"do_reset\": 1\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{api}}/api/v1/data/process-and-push/4",
+					"host": [
+						"{{api}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"data",
+						"process-and-push",
+						"4"
 					]
 				}
 			},
@@ -84,7 +133,7 @@
 					}
 				},
 				"url": {
-					"raw": "{{api}}/api/v1/nlp/index/push/1",
+					"raw": "{{api}}/api/v1/nlp/index/push/4",
 					"host": [
 						"{{api}}"
 					],
@@ -94,7 +143,7 @@
 						"nlp",
 						"index",
 						"push",
-						"1"
+						"4"
 					]
 				}
 			},
@@ -106,7 +155,7 @@
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "{{api}}/api/v1/nlp/index/info/1",
+					"raw": "{{api}}/api/v1/nlp/index/info/3",
 					"host": [
 						"{{api}}"
 					],
@@ -116,7 +165,7 @@
 						"nlp",
 						"index",
 						"info",
-						"1"
+						"3"
 					]
 				}
 			},
@@ -129,7 +178,7 @@
 				"header": [],
 				"body": {
 					"mode": "raw",
-					"raw": "{\n    \"text\": \"Quel est le prix catalogue de l'AeroSense X3 Pro ?\",\n    \"limit\": 2\n}",
+					"raw": "{\n    \"text\": \"Quel est le prix catalogue de l'AeroSense X3 Pro ?\",\n    \"limit\": 5\n}",
 					"options": {
 						"raw": {
 							"language": "json"
@@ -137,7 +186,7 @@
 					}
 				},
 				"url": {
-					"raw": "{{api}}/api/v1/nlp/index/search/1",
+					"raw": "{{api}}/api/v1/nlp/index/search/3",
 					"host": [
 						"{{api}}"
 					],
@@ -147,7 +196,7 @@
 						"nlp",
 						"index",
 						"search",
-						"1"
+						"3"
 					]
 				}
 			},
@@ -168,7 +217,7 @@
 					}
 				},
 				"url": {
-					"raw": "{{api}}/api/v1/nlp/index/answer/1",
+					"raw": "{{api}}/api/v1/nlp/index/answer/3",
 					"host": [
 						"{{api}}"
 					],
@@ -178,7 +227,7 @@
 						"nlp",
 						"index",
 						"answer",
-						"1"
+						"3"
 					]
 				}
 			},
@@ -212,7 +261,7 @@
 	"variable": [
 		{
 			"key": "api",
-			"value": "http://127.0.0.1:8000"
+			"value": "http://127.0.0.1"
 		}
 	]
 }

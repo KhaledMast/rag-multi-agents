@@ -8,8 +8,10 @@ services:
     container_name: fastapi
     ports:
       - "5000:5000"
+    environment:
+      - STORAGE_BASE_PATH=/app
     volumes:
-      - fastapi_data:/app/assets
+      - fastapi_data:/app/storage/assets
     networks:
       - backend
     restart: always
@@ -25,8 +27,10 @@ services:
       context: ..
       dockerfile: docker/rag/Dockerfile
     container_name: celery-worker
+    environment:
+      - STORAGE_BASE_PATH=/app
     volumes:
-      - fastapi_data:/app/assets
+      - fastapi_data:/app/storage/assets
     networks:
       - backend
     restart: always
@@ -39,7 +43,7 @@ services:
         condition: service_healthy
     env_file:
       - ./env/.env.app
-    command: ["python", "-m", "celery", "-A", "celery_app", "worker", "--queues=default,file_processing,data_indexing", "--loglevel=info"]
+    command: ["python", "-m", "celery", "-A", "core.celery_app", "worker", "--queues=default,file_processing,data_indexing", "--loglevel=info"]
 
   # Celery Beat Scheduler
   celery-beat:
@@ -60,7 +64,7 @@ services:
         condition: service_healthy
     env_file:
       - ./env/.env.app
-    command: ["python", "-m", "celery", "-A", "celery_app", "beat", "--loglevel=info"]
+    command: ["python", "-m", "celery", "-A", "core.celery_app", "beat", "--loglevel=info"]
 
   # Flower Dashboard
   flower:
@@ -78,7 +82,7 @@ services:
       - celery-worker
     env_file:
       - ./env/.env.app
-    command: ["python", "-m", "celery", "-A", "celery_app", "flower", "--conf=flowerconfig.py"]
+    command: ["python", "-m", "celery", "-A", "core.celery_app", "flower", "--conf=core/flowerconfig.py"]
 
   # Nginx Service
   nginx:
