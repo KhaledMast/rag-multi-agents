@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     CELERY_FLOWER_PASSWORD: Optional[str] = None
 
     METRICS_ENDPOINT: str = "/metrics"
+    STORAGE_BASE_PATH: str = "/app"
 
     @field_validator("METRICS_ENDPOINT")
     @classmethod
