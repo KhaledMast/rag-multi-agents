@@ -1,10 +1,14 @@
 from pathlib import Path
+import os
 
 class FileStorageService:
 
     def __init__(self):
         
-        self.base_path: Path = Path(__file__).resolve().parent.parent.parent   
+        self.base_path: Path = Path(
+            os.getenv("STORAGE_BASE_PATH",
+                      Path(__file__).resolve().parent.parent.parent)
+        )
         self.files_dir: Path = self.base_path / "storage" / "assets" / "files"        
         self.database_dir: Path = self.base_path / "storage" / "assets" / "database"
  
