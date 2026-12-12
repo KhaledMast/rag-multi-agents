@@ -18,9 +18,6 @@ jobs:
           cd /home/github_user/workspace/rag-multi-agents
           git checkout main
           git pull
-          cd /home/github_user/workspace/rag-multi-agents
-          git checkout main
-          git pull
           SOPS_AGE_KEY_FILE=/etc/rag/keys.txt sops --decrypt \
             --input-type dotenv --output-type dotenv \
             /etc/rag/secrets.enc.env > docker/.env
