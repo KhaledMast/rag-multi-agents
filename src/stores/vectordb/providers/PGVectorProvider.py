@@ -55,7 +55,7 @@ class PGVectorProvider(VectorDBInterface):
         async with self.db_client() as session:
             async with session.begin():
                 query = sql_text('SELECT tablename From pg_tables WHERE tablename LIKE :prefix')
-                results = await session.execute(query, {"prefix": f"{self.pgvector_table_prefix}%"}})
+                results = await session.execute(query, {"prefix": f"{self.pgvector_table_prefix}%"})
                 records = results.scalars().all()
         return records
 
