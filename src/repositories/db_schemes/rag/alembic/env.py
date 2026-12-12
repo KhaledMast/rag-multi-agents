@@ -6,9 +6,19 @@ from schemes import SQLAlchemyBase
 
 from alembic import context
 
+import os
+
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
+
+if os.getenv("POSTGRES_PASSWORD"):
+    url = (
+        f"postgresql+psycopg2://{os.environ['POSTGRES_USERNAME']}:"
+        f"{os.environ['POSTGRES_PASSWORD']}@{os.environ['POSTGRES_HOST']}:"
+        f"{os.getenv('POSTGRES_PORT', '5432')}/{os.environ['POSTGRES_DATABASE']}"
+    )
+    config.set_main_option("sqlalchemy.url", url)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

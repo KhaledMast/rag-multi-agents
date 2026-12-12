@@ -98,7 +98,8 @@ async def upload_data(project_id: int,
     return JSONResponse(
         content={
             "signal": ResponseSignal.FILE_UPLOAD_SUCCESS.value,
-            "file_id": str(asset_record.asset_id)
+            "file_id": file_id,
+            "asset_id": asset_record.asset_id
         }
     )
 

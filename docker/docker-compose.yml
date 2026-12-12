@@ -1,3 +1,13 @@
+x-app-secrets: &app-secrets
+  POSTGRES_USERNAME: ${POSTGRES_USER}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  POSTGRES_DATABASE: ${POSTGRES_DB}
+  CELERY_BROKER_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672/${RABBITMQ_VHOST}
+  CELERY_RESULT_BACKEND: redis://:${REDIS_PASSWORD}@redis:6379/0
+  CELERY_FLOWER_PASSWORD: ${FLOWER_PASSWORD}
+  OPENAI_API_KEY: ${OPENAI_API_KEY}
+  COHERE_API_KEY: ${COHERE_API_KEY}
+
 services:
 
   # FastAPI Application
@@ -9,7 +19,8 @@ services:
     ports:
       - "5000:5000"
     environment:
-      - STORAGE_BASE_PATH=/app
+      <<: *app-secrets
+      STORAGE_BASE_PATH: /app
     volumes:
       - fastapi_data:/app/storage/assets
     networks:
@@ -24,11 +35,12 @@ services:
     # Celery Worker
   celery-worker:
     build:
-      context: ..
+      context: .. 
       dockerfile: docker/rag/Dockerfile
     container_name: celery-worker
     environment:
-      - STORAGE_BASE_PATH=/app
+      <<: *app-secrets
+      STORAGE_BASE_PATH: /app
     volumes:
       - fastapi_data:/app/storage/assets
     networks:
@@ -51,8 +63,9 @@ services:
       context: ..
       dockerfile: docker/rag/Dockerfile
     container_name: celery-beat
+    environment:
+      <<: *app-secrets
     volumes:
-      - fastapi_data:/app/assets
       - celery_beat_data:/app/celerybeat
     networks:
       - backend
@@ -72,14 +85,18 @@ services:
       context: ..
       dockerfile: docker/rag/Dockerfile
     container_name: flower
+    environment:
+      <<: *app-secrets
     ports:
       - "5555:5555"
     networks:
       - backend
     restart: always
     depends_on:
-      - rabbitmq
-      - celery-worker
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     env_file:
       - ./env/.env.app
     command: ["python", "-m", "celery", "-A", "core.celery_app", "flower", "--conf=core/flowerconfig.py"]
@@ -102,17 +119,19 @@ services:
   pgvector:
     image: pgvector/pgvector:0.8.7-pg18-trixie
     container_name: pgvector
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
       - "5400:5432"
     volumes:
       - 'pgvector:/var/lib/postgresql'
-    env_file:
-      - ./env/.env.postgres
     networks:
       - backend
     restart: always
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -155,6 +174,8 @@ services:
   grafana:
     image: grafana/grafana:12.4.16-ubuntu
     container_name: grafana
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
     ports:
       - "3000:3000"
     volumes:
@@ -190,6 +211,9 @@ services:
   postgres-exporter:
     image: prometheuscommunity/postgres-exporter:v0.21.1
     container_name: postgres-exporter
+    environment:
+      DATA_SOURCE_USER: ${POSTGRES_USER}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD}
     ports:
       - "9187:9187"
     env_file:
@@ -204,6 +228,10 @@ services:
   rabbitmq:
     image: rabbitmq:4.2.9-management-alpine
     container_name: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST}
     ports:
       - "5672:5672"   # AMQP port
       - "15672:15672" # Management UI port
@@ -224,6 +252,8 @@ services:
   redis:
     image: redis:8.6.9-alpine
     container_name: redis
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
     ports:
       - "6379:6379"
     volumes:
@@ -234,10 +264,10 @@ services:
       - backend
     restart: always
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a $${REDIS_PASSWORD} ping | grep PONG"]
       timeout: 10s
       retries: 5
-    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-rag_redis_2222}"]
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
 
 
 networks:
