@@ -387,8 +387,8 @@ Body of `process` and `process-and-push`:
 | Field | Description | Default |
 |---|---|---|
 | `file_id` | Stored file name returned by the upload. If omitted, **all files** of the project are processed. | `null` |
-| `chunk_size` | Minimum chunk size in characters | `100` |
-| `overlap_size` | Chunk overlap (accepted but not applied yet, see [Known limitations](#known-limitations)) | `20` |
+| `chunk_size` | Maximum chunk size in characters (keep it at or below `INPUT_DEFAULT_MAX_CHARACTERS`) | `100` |
+| `overlap_size` | Characters shared between consecutive chunks (clamped below `chunk_size`) | `20` |
 | `do_reset` | `1` deletes the project's existing chunks and vector collection first | `0` |
 
 ### NLP / RAG
@@ -428,7 +428,7 @@ You can also run the two steps separately: `data/process/{id}` then `nlp/index/p
 
 ## RAG pipeline details
 
-1. **Ingestion**: `.txt` (`TextLoader`, UTF-8) and `.pdf` (`PyPDFLoader`) files are loaded, then split line by line into chunks of at least `chunk_size` characters. Chunks are stored in PostgreSQL with their order and project/asset references.
+1. **Ingestion**: `.txt` (`TextLoader`, UTF-8) and `.pdf` (`PyPDFLoader`) files are loaded, then split with LangChain's `RecursiveCharacterTextSplitter` (paragraphs, then lines, then words) into chunks of at most `chunk_size` characters, with `overlap_size` characters shared between consecutive chunks. Chunks are stored in PostgreSQL with their order, metadata and project/asset references.
 2. **Indexing**: chunks are read page by page (50 per page), embedded (`search_document` input type for Cohere) and inserted in batches of 50. The collection is named `collection_<EMBEDDING_MODEL_SIZE>_<project_id>`.
 3. **Retrieval**: the query is embedded (`search_query`), then the `limit` nearest chunks are fetched by cosine similarity, sorted on the distance operator so the HNSW index can be used.
 4. **Reranking**: the retrieved chunks are reranked and the best `RERANK_TOP` are kept.
@@ -512,7 +512,7 @@ The `api` collection variable defaults to `http://127.0.0.1` (Nginx); use `http:
 
 ## Known limitations
 
-- **Chunking** is a simple line-based splitter: `chunk_size` is a minimum, `overlap_size` is accepted by the API but not applied yet, and chunk metadata is not propagated.
+- **Chunking** is character-based: keep `chunk_size` at or below `INPUT_DEFAULT_MAX_CHARACTERS`, otherwise chunks are truncated when the prompt is built.
 - **Supported formats:** `.txt` and `.pdf` only.
 - **Qdrant** is used in embedded (local-path) mode by `QdrantDBProvider`; the `qdrant` container of the Compose file is monitored but not used by the application. Use `PGVECTOR` for the multi-container setup.
 - **Distance method:** only `cosine` is fully supported with pgvector (the `dot` option does not match the index class and query operator).

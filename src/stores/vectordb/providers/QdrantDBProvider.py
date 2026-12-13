@@ -23,7 +23,10 @@ class QdrantDBProvider(VectorDBInterface):
         self.logger = logging.getLogger("uvicorn")
 
     async def connect(self):
-        self.client = QdrantClient(path=self.db_client)
+        if str(self.db_client).startswith(("http://", "https://")):
+            self.client = QdrantClient(url=self.db_client)
+        else:
+            self.client = QdrantClient(path=self.db_client)
 
     async def disconnect(self):
         if self.client is not None:
