@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     VECTOR_DB_DISTANCE_METHOD: Optional[str] = None
     VECTOR_DB_PGVEC_INDEX_THRESHOLD: int = 100
 
+    QDRANT_URL : Optional[str] = None
+
     DEFAULT_LANG : str
     PRIMARY_LANG : str
     SECONDARY_LANG : str

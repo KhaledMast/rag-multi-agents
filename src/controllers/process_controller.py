@@ -2,7 +2,7 @@ import os
 from .project_controller import ProjectController
 from langchain_community.document_loaders import TextLoader
 from langchain_community.document_loaders import PyPDFLoader
-# from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from repositories import ProcessingEnum
 from typing import List
 from dataclasses import dataclass
@@ -54,11 +54,13 @@ class ProcessController:
     def process_file_content(self, file_content: list,
                              chunk_size: int = 100, overlap_size: int = 20):
 
-        # text_splitter = RecursiveCharacterTextSplitter(
-        #     chunk_size=chunk_size,
-        #     chunk_overlap=overlap_size,
-        #     length_function=len
-        # )
+        overlap_size = max(0, min(overlap_size, chunk_size - 1))
+
+        text_splitter = RecursiveCharacterTextSplitter(
+            chunk_size=chunk_size,
+            chunk_overlap=overlap_size,
+            length_function=len
+        )
 
         file_content_texts = [
             doc.page_content 
@@ -70,16 +72,16 @@ class ProcessController:
             for doc in file_content
         ]
 
-        # chunks = text_splitter.create_documents(
-        #     texts=file_content_texts,
-        #     metadatas=file_content_metadatas
-        # )
-
-        chunks = self.process_simpler_splitter(
+        chunks = text_splitter.create_documents(
             texts=file_content_texts,
-            metadatas=file_content_metadatas,
-            chunk_size=chunk_size,
+            metadatas=file_content_metadatas
         )
+
+        # chunks = self.process_simpler_splitter(
+        #     texts=file_content_texts,
+        #     metadatas=file_content_metadatas,
+        #     chunk_size=chunk_size,
+        # )
 
         return chunks
 
